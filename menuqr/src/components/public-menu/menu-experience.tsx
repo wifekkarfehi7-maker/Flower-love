@@ -17,10 +17,11 @@ import { menuDisplayClass, menuThemeStyle } from "@/lib/menu/theme";
 import { useVenueLocale } from "@/lib/menu/use-venue-locale";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types/database";
-import { MenuCart, type CartItem } from "./menu-cart";
+import { MenuCart } from "./menu-cart";
 import { ProductCard } from "./product-card";
-import { ProductSheet, type CartSelection } from "./product-sheet";
+import { ProductSheet } from "./product-sheet";
 import { ReviewSheet } from "./review-sheet";
+import { useCart } from "./use-cart";
 
 const UNCATEGORIZED = "__uncategorized__";
 
@@ -49,7 +50,7 @@ export function MenuExperience({ menu }: { menu: PublicMenu }) {
   const [activeCategory, setActiveCategory] = React.useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = React.useState<Product | null>(null);
   const [cartOpen, setCartOpen] = React.useState(false);
-  const [cart, setCart] = React.useState<CartItem[]>([]);
+  const cart = useCart(optionGroupsByProduct, locale, fallbackLocale);
   const [openNow, setOpenNow] = React.useState<boolean | null>(null);
   // null = closed; a number = open, with that star already chosen (0 = none).
   const [reviewStart, setReviewStart] = React.useState<number | null>(null);
@@ -146,39 +147,9 @@ export function MenuExperience({ menu }: { menu: PublicMenu }) {
     trackInteraction("product", product.id);
   };
 
-  const addToCart = (selection: CartSelection) => {
-    const optionIds = [...selection.optionIds].sort();
-    const key = `${selection.product.id}:${optionIds.join(",")}`;
-    const groups = optionGroupsByProduct[selection.product.id] ?? [];
-    const optionLabels = optionIds
-      .map((id) => {
-        const option = groups.flatMap((group) => group.options).find((candidate) => candidate.id === id);
-        return option ? localized(option, "name", locale, fallbackLocale) : null;
-      })
-      .filter((value): value is string => Boolean(value));
+  const addToCart = cart.add;
 
-    setCart((current) => {
-      const existing = current.find((item) => item.key === key);
-      if (existing) {
-        return current.map((item) =>
-          item.key === key ? { ...item, quantity: Math.min(99, item.quantity + selection.quantity) } : item
-        );
-      }
-      return [
-        ...current,
-        {
-          key,
-          product: selection.product,
-          quantity: selection.quantity,
-          optionLabels,
-          optionIds: selection.optionIds,
-          unitPrice: selection.unitPrice,
-        },
-      ];
-    });
-  };
-
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartCount = cart.count;
   const description = localized(restaurant, "description", locale, fallbackLocale);
   const displayName = localized(restaurant, "name", locale, fallbackLocale) || restaurant.name;
   const announcement = localized(
@@ -599,24 +570,18 @@ export function MenuExperience({ menu }: { menu: PublicMenu }) {
       <MenuCart
         open={cartOpen}
         onOpenChange={setCartOpen}
-        items={cart}
-        onChangeQuantity={(key, quantity) =>
-          setCart((current) =>
-            quantity <= 0
-              ? current.filter((item) => item.key !== key)
-              : current.map((item) => (item.key === key ? { ...item, quantity: Math.min(99, quantity) } : item))
-          )
-        }
-        onRemove={(key) => setCart((current) => current.filter((item) => item.key !== key))}
+        items={cart.cart}
+        onChangeQuantity={cart.changeQuantity}
+        onRemove={cart.remove}
         onClear={() => {
-          setCart([]);
+          cart.clear();
           setCartOpen(false);
         }}
         locale={locale}
         fallbackLocale={fallbackLocale}
         currency={restaurant.currency}
         t={t}
-        onOrderPlaced={() => setCart([])}
+        onOrderPlaced={cart.clear}
         themeStyle={themeStyle}
         orderingEnabled={orderingEnabled}
         restaurantId={restaurant.id}

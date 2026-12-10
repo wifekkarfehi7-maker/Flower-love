@@ -96,7 +96,7 @@ function onlyTapsAreGuarded(flip: PageFlip) {
  * page turns exactly like an Arabic one.
  */
 export const FlipEngine = React.forwardRef<BookEngineHandle, BookEngineProps & { ratio: number }>(
-  function FlipEngine({ pages, hardPages, rtl, spread, startIndex, onPageChange, ratio }, ref) {
+  function FlipEngine({ pages, hardPages, rtl, spread, startIndex, onPageChange, onTurn, ratio }, ref) {
     const hostRef = React.useRef<HTMLDivElement>(null);
     const sourceRef = React.useRef<HTMLDivElement>(null);
     const flipRef = React.useRef<PageFlip | null>(null);
@@ -106,6 +106,8 @@ export const FlipEngine = React.forwardRef<BookEngineHandle, BookEngineProps & {
     const toLib = React.useCallback((reader: number) => (rtl ? total - 1 - reader : reader), [rtl, total]);
     const onPageChangeRef = React.useRef(onPageChange);
     onPageChangeRef.current = onPageChange;
+    const onTurnRef = React.useRef(onTurn);
+    onTurnRef.current = onTurn;
 
     React.useEffect(() => {
       const host = hostRef.current;
@@ -163,6 +165,7 @@ export const FlipEngine = React.forwardRef<BookEngineHandle, BookEngineProps & {
       });
       flip.on("changeState", (event: { data: FlippingState }) => {
         if (event.data !== "read") wake();
+        if (event.data === "flipping") onTurnRef.current?.();
       });
       flip.on("changeOrientation", () => wake());
 

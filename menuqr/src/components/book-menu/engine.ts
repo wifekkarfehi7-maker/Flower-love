@@ -18,6 +18,8 @@ export interface BookEngineProps {
   startIndex: number;
   /** The first visible page in reading order, after every turn. */
   onPageChange: (readerIndex: number) => void;
+  /** A page has started to turn (for the sound). */
+  onTurn?: () => void;
 }
 
 /**

@@ -743,6 +743,9 @@ export const en: Dictionary = {
     closedToday: "Closed",
     enjoy: "Enjoy your meal",
     region: "The menu, as a book",
+    pageSound: "Page sound",
+    added: "Added",
+    addDish: "Add",
   },
   errors: {
     notFoundTitle: "Page not found",
