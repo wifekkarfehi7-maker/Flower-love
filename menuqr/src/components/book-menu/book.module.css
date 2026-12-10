@@ -1138,3 +1138,44 @@
     min-width: 56px;
   }
 }
+
+/* Wider pages (a tablet spread, a short phone) have less height under the
+   photo, so the photo gives some back. Decided by the page's own shape — a
+   size container query — so it holds whatever device draws it. */
+@container (min-aspect-ratio: 5 / 8) {
+  .photo {
+    height: 43cqh;
+  }
+  .dish {
+    top: calc(43cqh + 9.6cqw);
+    gap: 1.1cqh;
+  }
+  .addButton {
+    top: calc(6.6cqw + 43cqh - 6.2cqw);
+  }
+  .dishName {
+    font-size: 6.4cqw;
+  }
+}
+
+/* A line-clamped text has overflow: hidden, which in a flex column lets it
+   shrink below one line and be cut through the middle of its letters. Keep
+   every line whole; if the column is still too long, it is the last item
+   that is clipped, at a line boundary. */
+.dish > * {
+  flex-shrink: 0;
+}
+
+/* Playfair's descenders (the tail of a j or a g) reach below a 1.1 line;
+   with the two-line clamp's overflow: hidden they were cut off. A little
+   more line height and a sliver of padding keep them whole. */
+.dishName {
+  line-height: 1.2;
+  padding-bottom: 0.1em;
+}
+
+/* Italic leans past its box; the clamp's overflow: hidden would shave the
+   last letter. */
+.ingredients {
+  padding-inline: 0.2em;
+}
