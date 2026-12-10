@@ -1162,6 +1162,54 @@ update public.restaurant_settings set menu_style = 'classic', book_theme = null 
 update public.products set badges = '{}', ingredients_fr = null where restaurant_id = :'resta_id';
 select set_config('request.jwt.claim.sub', '', false);
 
+
+-- ---------------------------------------------------------------------------
+-- Book demos (seed.sql: seed_book_demos)
+-- ---------------------------------------------------------------------------
+
+reset role;
+select public.seed_book_demos(:'ownera_id');
+-- Running it again changes nothing: each venue is created only once.
+select public.seed_book_demos(:'ownera_id');
+
+do $$
+begin
+  perform public.test_assert(
+    (select count(*) from public.restaurants where slug in ('demo-cafe-yasmine', 'demo-dar-zahra')) = 2,
+    'the two book demos are created, once each'
+  );
+  perform public.test_assert(
+    (select count(*) from public.restaurant_settings s join public.restaurants r on r.id = s.restaurant_id
+      where r.slug in ('demo-cafe-yasmine', 'demo-dar-zahra') and s.menu_style = 'book'
+        and s.enable_cart and not s.enable_ordering) = 2,
+    'the demos open as books, with the basket but without sending orders'
+  );
+  perform public.test_assert(
+    (select count(*) from public.products p join public.restaurants r on r.id = p.restaurant_id
+      where r.slug in ('demo-cafe-yasmine', 'demo-dar-zahra') and p.name_ar is not null
+        and p.name_fr is not null and p.name_en is not null) = 26,
+    'every demo dish is named in Arabic, French and English'
+  );
+  perform public.test_assert(
+    (select count(*) from public.products p join public.restaurants r on r.id = p.restaurant_id
+      where r.slug in ('demo-cafe-yasmine', 'demo-dar-zahra') and not p.is_available) = 2,
+    'each demo has one sold-out dish, to show it left out'
+  );
+  perform public.test_assert(
+    (select book_theme ->> 'cover' from public.restaurant_settings s join public.restaurants r on r.id = s.restaurant_id
+      where r.slug = 'demo-dar-zahra') = '#1F2A24',
+    'the restaurant demo shows a palette of its own'
+  );
+  perform public.test_assert(
+    (select count(*) from public.qr_codes q join public.restaurants r on r.id = q.restaurant_id
+      where r.slug in ('demo-cafe-yasmine', 'demo-dar-zahra')) = 10,
+    'each demo has a venue QR code and one per table'
+  );
+end $$;
+
+select public.remove_demo_restaurant('demo-cafe-yasmine');
+select public.remove_demo_restaurant('demo-dar-zahra');
+
 -- ---------------------------------------------------------------------------
 -- Table privileges (0007_grants)
 --
@@ -1318,6 +1366,7 @@ end $$;
 -- only, then closed again.
 grant execute on function public.remove_demo_restaurant(text) to anon;
 grant execute on function public.seed_demo_restaurant(uuid, text) to anon;
+grant execute on function public.seed_book_demos(uuid) to anon;
 set role anon;
 
 do $$
@@ -1339,11 +1388,20 @@ begin
     v_blocked := true;
   end;
   perform public.test_assert(v_blocked, 'seed_demo_restaurant itself refuses a caller with no signed-in user');
+
+  begin
+    perform public.seed_book_demos(gen_random_uuid());
+    v_blocked := false;
+  exception when insufficient_privilege then
+    v_blocked := true;
+  end;
+  perform public.test_assert(v_blocked, 'seed_book_demos itself refuses a caller with no signed-in user');
 end $$;
 
 reset role;
 revoke execute on function public.remove_demo_restaurant(text) from anon;
 revoke execute on function public.seed_demo_restaurant(uuid, text) from anon;
+revoke execute on function public.seed_book_demos(uuid) from anon;
 
 do $$
 begin

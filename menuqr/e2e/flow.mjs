@@ -692,6 +692,31 @@ try {
   await classic.close();
 
   // =======================================================================
+  // 1e. The book demos: a café and a restaurant with their own palette
+  // =======================================================================
+  if (sql(`select count(*) from public.restaurants where slug = 'demo-dar-zahra'`) === "0") {
+    sql(`select public.seed_book_demos((select owner_id from public.restaurants where id = '${restaurantId}'))`);
+  }
+  const bookDemo = await freshContext(guestContextOptions());
+  const bookDemoPage = await bookDemo.newPage();
+  await bookDemoPage.goto(`${BASE}/menu/demo-dar-zahra`, { waitUntil: "networkidle" });
+  await bookDemoPage.waitForTimeout(2500);
+  check("the restaurant demo opens as a book", (await bookDemoPage.getByTestId("book-menu").count()) === 1);
+  check("the demo wears its own palette",
+    (await bookDemoPage.getByTestId("book-menu").evaluate((el) => getComputedStyle(el).getPropertyValue("--book-cover").trim())) === "#1F2A24");
+  for (let i = 0; i < 3; i++) {
+    await bookDemoPage.getByTestId("book-next").click();
+    await bookDemoPage.waitForTimeout(1200);
+  }
+  const bookDemoImage = bookDemoPage.locator('[data-page="product"]:visible img').first();
+  check("a demo dish shows its illustration",
+    (await bookDemoImage.count()) === 1 && (await bookDemoImage.evaluate((img) => img.complete && img.naturalWidth > 0)));
+  const bookDemoText = await bookDemoPage.locator('[data-testid="book-menu"] [data-page]').evaluateAll((nodes) => nodes.map((node) => node.textContent ?? "").join(" "));
+  check("the demo's sold-out dish is left out", !bookDemoText.includes("Mloukhia") && /couscous/i.test(bookDemoText));
+  await bookDemoPage.screenshot({ path: `${SHOTS}/book-demo.png` });
+  await bookDemo.close();
+
+  // =======================================================================
   // 2. Password reset, through the actual email
   // =======================================================================
   const resetEmail = `reset-${uniq()}@menuqr.test`;

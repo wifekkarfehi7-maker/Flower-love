@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<defs>
+<radialGradient id="bg" cx="50%" cy="40%" r="78%"><stop offset="0" stop-color="#6A4526"/><stop offset="1" stop-color="#24160C"/></radialGradient>
+<pattern id="z" width="100" height="100" patternUnits="userSpaceOnUse">
+<g fill="none" stroke="#E6C77A" stroke-width="1.2" opacity=".16">
+<rect x="29" y="29" width="42" height="42"/><rect x="29" y="29" width="42" height="42" transform="rotate(45 50 50)"/>
+<circle cx="50" cy="50" r="6"/><path d="M0 50h8M92 50h8M50 0v8M50 92v8"/>
+</g></pattern>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#E6C77A" stop-opacity=".22"/><stop offset="1" stop-color="#E6C77A" stop-opacity="0"/></radialGradient>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+</defs>
+<rect width="600" height="600" fill="url(#bg)"/>
+<rect width="600" height="600" fill="url(#z)"/>
+<circle cx="300" cy="300" r="250" fill="url(#glow)"/>
+<ellipse cx="300" cy="470" rx="200" ry="26" fill="#000" opacity=".35" filter="url(#soft)"/>
+<g fill="none" stroke="#F4EBDD" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(300 330) scale(1.2) translate(-300 -330)">
+
+<path d="M140 420h320" stroke="#E6C77A"/>
+<path d="M150 260l300 60M150 330l300 60" stroke="#E6C77A" stroke-width="4"/>
+<g fill="#8A3B22" fill-opacity=".7" stroke="#F4EBDD" stroke-width="4">
+<rect x="190" y="248" width="44" height="34" rx="8" transform="rotate(11 212 265)"/><rect x="262" y="262" width="44" height="34" rx="8" transform="rotate(11 284 279)"/><rect x="334" y="276" width="44" height="34" rx="8" transform="rotate(11 356 293)"/>
+</g>
+<path d="M200 330c40 12 80 18 120 24M330 356c30 6 60 12 90 18" stroke="#B8392A" stroke-width="18"/>
+<path d="M200 470c20-24 40 0 60-24s40 0 60-24 40 0 60-24" stroke="#E9803A" stroke-width="4"/>
+</g>
+</svg>
