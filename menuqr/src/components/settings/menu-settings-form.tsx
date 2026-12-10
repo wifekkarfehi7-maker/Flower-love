@@ -1,7 +1,9 @@
 "use client";
 
+import { BookOpen, Check, List, RotateCcw } from "lucide-react";
 import * as React from "react";
 
+import { ColorField, HEX_COLOR } from "@/components/shared/color-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertText, Field, Separator } from "@/components/ui/misc";
@@ -10,9 +12,19 @@ import { useToast } from "@/components/ui/toast";
 import { translateDataError } from "@/lib/auth/error-map";
 import { localeDirection, localeLabel, locales } from "@/lib/i18n/config";
 import { useTranslation } from "@/lib/i18n/provider";
+import {
+  BOOK_THEME_DEFAULTS,
+  BOOK_THEME_KEYS,
+  resolveBookTheme,
+  serializeBookTheme,
+  type BookTheme,
+  type BookThemeKey,
+} from "@/lib/menu/book-theme";
 import { notifyMenuChanged } from "@/lib/menu/revalidate";
 import { useRestaurant } from "@/lib/restaurants/provider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
+import type { MenuStyle } from "@/types/database";
 
 export function MenuSettingsForm() {
   const { t } = useTranslation();
@@ -32,8 +44,20 @@ export function MenuSettingsForm() {
     announcement_fr: settings?.announcement_fr ?? "",
     announcement_en: settings?.announcement_en ?? "",
   });
+  const [menuStyle, setMenuStyle] = React.useState<MenuStyle>(settings?.menu_style ?? "classic");
+  const [bookTheme, setBookTheme] = React.useState<BookTheme>(() => resolveBookTheme(settings?.book_theme));
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  const colorLabels: Record<BookThemeKey, string> = {
+    cover: t.settings.colorCover,
+    gold: t.settings.colorGold,
+    accent: t.settings.colorAccent,
+    paper: t.settings.colorPaper,
+    ink: t.settings.colorInk,
+  };
+  const badColor = BOOK_THEME_KEYS.some((key) => !HEX_COLOR.test(bookTheme[key]));
+  const themeIsDefault = serializeBookTheme(bookTheme) === null;
 
   const toggles = [
     { key: "show_unavailable_products", label: t.settings.showUnavailable, help: t.settings.showUnavailableHelp },
@@ -48,6 +72,10 @@ export function MenuSettingsForm() {
   const save = async () => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
+    if (badColor) {
+      setError(t.validation.invalidColor);
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -66,6 +94,10 @@ export function MenuSettingsForm() {
         announcement_ar: values.announcement_ar.trim() || null,
         announcement_fr: values.announcement_fr.trim() || null,
         announcement_en: values.announcement_en.trim() || null,
+        menu_style: menuStyle,
+        // Only what differs from the house palette is stored, so a later
+        // change to the defaults reaches every venue that never chose.
+        book_theme: serializeBookTheme(bookTheme),
       })
       .eq("restaurant_id", restaurant.id)
       .select("*")
@@ -89,6 +121,110 @@ export function MenuSettingsForm() {
           <AlertText className="text-foreground">{error}</AlertText>
         </Alert>
       ) : null}
+
+      <section className="space-y-3" aria-labelledby="menu-style-heading">
+        <div>
+          <h3 id="menu-style-heading" className="text-sm font-semibold">
+            {t.settings.menuStyle}
+          </h3>
+          <p className="text-xs text-muted-foreground">{t.settings.menuStyleHelp}</p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-labelledby="menu-style-heading">
+          {(
+            [
+              ["classic", List, t.settings.styleClassic, t.settings.styleClassicHelp],
+              ["book", BookOpen, t.settings.styleBook, t.settings.styleBookHelp],
+            ] as const
+          ).map(([value, Icon, label, help]) => {
+            const selected = menuStyle === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={!canWrite}
+                onClick={() => setMenuStyle(value)}
+                data-testid={`menu-style-${value}`}
+                className={cn(
+                  "relative flex items-start gap-3 rounded-xl border p-4 text-start transition-colors disabled:opacity-60",
+                  selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted/50"
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid size-10 shrink-0 place-items-center rounded-lg",
+                    value === "book" ? "bg-[#2B1A12] text-[#E6C77A]" : "bg-muted text-foreground"
+                  )}
+                  aria-hidden
+                >
+                  <Icon className="size-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{help}</span>
+                </span>
+                {selected ? <Check className="absolute end-3 top-3 size-4 text-primary" aria-hidden /> : null}
+              </button>
+            );
+          })}
+        </div>
+
+        {menuStyle === "book" ? (
+          <div className="space-y-3 rounded-xl border border-border p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold">{t.settings.bookColors}</h4>
+                <p className="text-xs text-muted-foreground">{t.settings.bookColorsHelp}</p>
+              </div>
+              {!themeIsDefault && canWrite ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setBookTheme({ ...BOOK_THEME_DEFAULTS })}
+                >
+                  <RotateCcw className="size-3.5" aria-hidden />
+                  {t.settings.resetColors}
+                </Button>
+              ) : null}
+            </div>
+
+            {/* A strip in the chosen colours, so the five swatches read as
+                one palette rather than five separate decisions. */}
+            <div
+              className="flex h-10 overflow-hidden rounded-lg border border-border"
+              aria-hidden
+              style={{ background: HEX_COLOR.test(bookTheme.paper) ? bookTheme.paper : undefined }}
+            >
+              <span className="w-1/4" style={{ background: bookTheme.cover }} />
+              <span className="w-2" style={{ background: bookTheme.gold }} />
+              <span className="flex flex-1 items-center px-3 font-serif text-sm" style={{ color: bookTheme.ink }}>
+                Couscous · 18.000 DT
+              </span>
+              <span className="w-8" style={{ background: bookTheme.accent }} />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {BOOK_THEME_KEYS.map((key) => (
+                <ColorField
+                  key={key}
+                  label={colorLabels[key]}
+                  value={bookTheme[key]}
+                  fallback={BOOK_THEME_DEFAULTS[key]}
+                  disabled={!canWrite}
+                  error={HEX_COLOR.test(bookTheme[key]) ? undefined : t.validation.invalidColor}
+                  onChange={(value) => setBookTheme((current) => ({ ...current, [key]: value }))}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <Separator />
 
       <ul className="divide-y divide-border rounded-lg border border-border">
         {toggles.map((toggle) => (

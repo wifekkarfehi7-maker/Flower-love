@@ -12,6 +12,8 @@ export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled"
 export type OrderStatus = "pending" | "confirmed" | "preparing" | "served" | "cancelled";
 export type ViewSource = "qr" | "direct" | "link";
 export type InteractionKind = "product" | "category" | "search";
+export type MenuStyle = "classic" | "book";
+export type ProductBadge = "signature" | "new" | "spicy" | "vegetarian";
 
 export interface Json {
   [key: string]: unknown;
@@ -82,6 +84,10 @@ type RestaurantSettingsRow = {
   enable_search: boolean;
   enable_cart: boolean;
   enable_ordering: boolean;
+  /** "book": the page-turning menu. "classic": the scrolling list. */
+  menu_style: MenuStyle;
+  /** Optional overrides for the book's palette; see lib/menu/book-theme. */
+  book_theme: JsonValue | null;
   show_product_images: boolean;
   allow_search_indexing: boolean;
   price_decimals: number;
@@ -126,6 +132,10 @@ type ProductRow = {
   image_url: string | null;
   is_available: boolean;
   is_featured: boolean;
+  badges: ProductBadge[];
+  ingredients_ar: string | null;
+  ingredients_fr: string | null;
+  ingredients_en: string | null;
   sort_order: number;
   deleted_at: string | null;
   created_at: string;

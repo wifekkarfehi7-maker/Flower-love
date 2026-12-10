@@ -16,6 +16,9 @@ export interface LocalizedValues {
   description_ar?: string | null;
   description_fr?: string | null;
   description_en?: string | null;
+  ingredients_ar?: string | null;
+  ingredients_fr?: string | null;
+  ingredients_en?: string | null;
 }
 
 /**
@@ -29,6 +32,7 @@ export function LocalizedFields<TValues extends FieldValues>({
   errors,
   values,
   withDescription = true,
+  withIngredients = false,
   defaultLocale,
   namePlaceholder,
 }: {
@@ -36,6 +40,8 @@ export function LocalizedFields<TValues extends FieldValues>({
   errors: FieldErrors<TValues>;
   values: LocalizedValues;
   withDescription?: boolean;
+  /** Products only: a one-line ingredients list per language. */
+  withIngredients?: boolean;
   defaultLocale: Locale;
   namePlaceholder?: string;
 }) {
@@ -51,6 +57,12 @@ export function LocalizedFields<TValues extends FieldValues>({
     ar: t.products.descriptionAr,
     fr: t.products.descriptionFr,
     en: t.products.descriptionEn,
+  };
+
+  const ingredientLabels: Record<Locale, string> = {
+    ar: t.products.ingredientsAr,
+    fr: t.products.ingredientsFr,
+    en: t.products.ingredientsEn,
   };
 
   const localizedErrors = errors as FieldErrors<LocalizedValues>;
@@ -93,6 +105,22 @@ export function LocalizedFields<TValues extends FieldValues>({
                 dir={localeDirection[locale]}
                 rows={3}
                 {...register(`description_${locale}` as Path<TValues>)}
+              />
+            </Field>
+          ) : null}
+
+          {withIngredients ? (
+            <Field
+              label={ingredientLabels[locale]}
+              htmlFor={`ingredients_${locale}`}
+              hint={t.common.optional}
+              error={localizedErrors[`ingredients_${locale}`]?.message as string | undefined}
+            >
+              <Input
+                id={`ingredients_${locale}`}
+                dir={localeDirection[locale]}
+                placeholder={t.products.ingredientsPlaceholder}
+                {...register(`ingredients_${locale}` as Path<TValues>)}
               />
             </Field>
           ) : null}
