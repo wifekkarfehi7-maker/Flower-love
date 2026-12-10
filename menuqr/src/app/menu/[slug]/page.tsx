@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+// Loaded only for venues that chose the book (see lazy-book-menu).
+import { LazyBookMenuEntry } from "@/components/book-menu/lazy-book-menu";
 import { MenuExperience } from "@/components/public-menu/menu-experience";
 import { SITE_NAME, SITE_URL } from "@/lib/config";
 import { localized } from "@/lib/i18n/format";
@@ -58,9 +60,11 @@ export default async function PublicMenuPage({ params }: { params: { slug: strin
   const menu = await getPublicMenu(params.slug);
   if (!menu) notFound();
 
+  // Same address for both styles: every QR code already printed keeps
+  // working, with its table, whichever one the venue picks.
   return (
     <Suspense fallback={null}>
-      <MenuExperience menu={menu} />
+      {menu.settings?.menu_style === "book" ? <LazyBookMenuEntry menu={menu} /> : <MenuExperience menu={menu} />}
     </Suspense>
   );
 }

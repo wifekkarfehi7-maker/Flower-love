@@ -1,0 +1,705 @@
+/*
+ * The book menu. Colours come from CSS variables set on .book (see
+ * lib/menu/book-theme), so a venue's palette applies everywhere, including
+ * dialogs portalled outside it.
+ *
+ * Page interiors are sized in container units (cqw / cqh) of the page itself,
+ * so the layout keeps its proportions whether the page is a whole phone screen
+ * or half of a tablet spread — the way a printed page would.
+ */
+
+/* ---------------------------------------------------------------- shell */
+
+.book {
+  --page-ratio: 0.62;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background:
+    radial-gradient(120% 80% at 50% 35%, var(--book-cover) 0%, var(--book-cover-deep) 100%);
+  color: var(--book-ink);
+  font-family: var(--font-latin), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.book[data-script="arabic"] {
+  font-family: var(--font-arabic), var(--font-latin), system-ui, sans-serif;
+}
+
+/* Buttons and links inside pages must be the element a touch lands on:
+   page-flip only lets a touch through when its target *is* an <a> or a
+   <button>, not something inside one. */
+.book button *,
+.book a * {
+  pointer-events: none;
+}
+
+.serif {
+  font-family: var(--font-book-display), "Playfair Display", Georgia, serif;
+}
+
+.book[data-script="arabic"] .serif {
+  font-family: var(--font-book-arabic), "Amiri", serif;
+}
+
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.engine {
+  position: absolute;
+  inset: 14px 10px 4px;
+}
+
+/* ---------------------------------------------------------- page-flip */
+
+.engineInner {
+  position: absolute;
+  inset: 0;
+}
+
+.flipHost {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.flipBlock {
+  width: 100%;
+  height: 100%;
+}
+
+.flipHost :global(.stf__parent) {
+  position: relative;
+  display: block;
+  transform: translateZ(0);
+  touch-action: none;
+}
+
+.flipHost :global(.stf__wrapper) {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.flipHost :global(.stf__block) {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  perspective: 2000px;
+}
+
+.flipHost :global(.stf__item) {
+  display: none;
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.flipHost :global(.stf__outerShadow),
+.flipHost :global(.stf__innerShadow),
+.flipHost :global(.stf__hardShadow),
+.flipHost :global(.stf__hardInnerShadow) {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.flipSource {
+  display: none;
+}
+
+.pageShell {
+  overflow: hidden;
+  background: var(--book-paper);
+}
+
+/* ------------------------------------------------- reduced-motion engine */
+
+.fadeHost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fadeHost[data-spread="true"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, auto));
+  justify-content: center;
+  align-content: center;
+}
+
+.fadePage {
+  position: relative;
+  height: 100%;
+  max-height: 100%;
+  aspect-ratio: var(--page-ratio);
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--book-paper);
+  animation: bookFade 220ms ease-out both;
+}
+
+.fadeHost[data-spread="true"] .fadePage {
+  max-width: 50vw;
+}
+
+.fadePage[data-single="right"] {
+  grid-column: 2;
+}
+
+.fadePage[data-single="left"] {
+  grid-column: 1;
+}
+
+@keyframes bookFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* First paint, before the engine mounts: the cover, where it will be. */
+.poster {
+  position: absolute;
+  inset: 14px 10px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.posterPage {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: var(--page-ratio);
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------- pages */
+
+.page {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  background: var(--book-paper);
+  color: var(--book-ink);
+}
+
+.folio {
+  position: absolute;
+  bottom: 3.4cqh;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqw;
+  font-size: 3cqw;
+  color: var(--book-ink-soft);
+  font-variant-numeric: oldstyle-nums;
+}
+
+.folio::before,
+.folio::after {
+  content: "";
+  width: 5cqw;
+  height: 1px;
+  background: var(--book-gold);
+  opacity: 0.7;
+}
+
+/* Cover */
+
+.cover {
+  background: var(--book-cover);
+  color: var(--book-gold-light);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.2cqh;
+  padding: 12cqw 10cqw 18cqh;
+  text-align: center;
+}
+
+.logo {
+  position: relative;
+  width: 32cqw;
+  height: 32cqw;
+  border-radius: 9999px;
+  overflow: hidden;
+  border: 0.8cqw solid var(--book-gold);
+  background: var(--book-cover-deep);
+  display: grid;
+  place-items: center;
+}
+
+.monogram {
+  font-size: 15cqw;
+  line-height: 1;
+  color: var(--book-gold-light);
+}
+
+.coverTitle {
+  font-size: 10cqw;
+  line-height: 1.05;
+  font-weight: 600;
+  color: var(--book-gold-light);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tagline {
+  font-size: 3.8cqw;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--book-paper) 82%, transparent);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tableChip {
+  padding: 1cqw 3.6cqw;
+  border-radius: 9999px;
+  background: var(--book-gold);
+  color: var(--book-cover);
+  font-size: 3.2cqw;
+  font-weight: 600;
+}
+
+.langs {
+  display: flex;
+  gap: 1.6cqw;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.lang {
+  min-height: 9cqw;
+  padding: 0 4cqw;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--book-gold) 60%, transparent);
+  color: var(--book-gold-light);
+  font-size: 3.4cqw;
+  background: transparent;
+}
+
+.lang[aria-pressed="true"] {
+  background: var(--book-gold);
+  color: var(--book-cover);
+  border-color: var(--book-gold);
+}
+
+.openHint {
+  position: absolute;
+  bottom: 7cqh;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2cqh;
+  font-size: 3.2cqw;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--book-gold-light) 85%, transparent);
+}
+
+/* Contents */
+
+.toc {
+  padding: 11cqw 9cqw 14cqh;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.pageHeading {
+  font-size: 8cqw;
+  line-height: 1.1;
+  text-align: center;
+  font-weight: 600;
+}
+
+.ornament {
+  display: block;
+  width: 34cqw;
+  height: auto;
+  margin: 2.4cqh auto 3.2cqh;
+  color: var(--book-gold);
+}
+
+.tocList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6cqh;
+}
+
+.tocRow {
+  display: flex;
+  align-items: baseline;
+  gap: 2cqw;
+  width: 100%;
+  min-height: 6.4cqh;
+  padding: 0.8cqh 0;
+  font-size: 4.4cqw;
+  color: var(--book-ink);
+  background: none;
+  border: 0;
+  text-align: start;
+}
+
+.tocTitle {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tocLeader {
+  flex: 1 1 auto;
+  min-width: 4cqw;
+  border-bottom: 1px dotted color-mix(in srgb, var(--book-ink) 35%, transparent);
+  transform: translateY(-0.6cqw);
+}
+
+.tocPage {
+  flex: none;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--book-accent);
+  font-weight: 600;
+}
+
+/* Chapter divider */
+
+.divider {
+  background: var(--book-accent);
+  color: var(--book-paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.6cqh;
+  padding: 12cqw;
+  text-align: center;
+}
+
+.chapter {
+  font-size: 18cqw;
+  line-height: 1;
+  color: var(--book-gold);
+  font-weight: 500;
+}
+
+.dividerTitle {
+  font-size: 10cqw;
+  line-height: 1.08;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dividerText {
+  font-size: 3.8cqw;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--book-paper) 85%, transparent);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dividerCount {
+  font-size: 3.2cqw;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--book-gold-light);
+}
+
+/* Dish */
+
+.photo {
+  position: absolute;
+  top: 5cqw;
+  inset-inline: 5cqw;
+  height: 52cqh;
+  overflow: hidden;
+  border-radius: 1.2cqw;
+  background: var(--book-paper-shade);
+}
+
+.photo img {
+  object-fit: cover;
+}
+
+.photoEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--book-gold) 70%, transparent);
+}
+
+.dish {
+  position: absolute;
+  top: calc(52cqh + 8cqw);
+  inset-inline: 8cqw;
+  bottom: 10cqh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1.4cqh;
+}
+
+.kicker {
+  font-size: 2.6cqw;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--book-accent);
+}
+
+.book[data-script="arabic"] .kicker {
+  letter-spacing: 0;
+  font-size: 3.2cqw;
+}
+
+.dishName {
+  font-size: 7.2cqw;
+  line-height: 1.1;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.price {
+  font-size: 5.2cqw;
+  font-weight: 600;
+  color: var(--book-accent);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.description {
+  font-size: 3.6cqw;
+  line-height: 1.55;
+  color: var(--book-ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ingredients {
+  font-size: 3.1cqw;
+  line-height: 1.45;
+  font-style: italic;
+  color: var(--book-ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.book[data-script="arabic"] .ingredients {
+  font-style: normal;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.4cqw;
+}
+
+.badge {
+  padding: 0.6cqw 2.4cqw;
+  border-radius: 9999px;
+  font-size: 2.5cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border: 1px solid var(--book-accent);
+  color: var(--book-accent);
+}
+
+.book[data-script="arabic"] .badge {
+  letter-spacing: 0;
+  font-size: 3cqw;
+}
+
+.badge[data-badge="signature"] {
+  background: var(--book-accent);
+  color: var(--book-paper);
+}
+
+/* Closing page */
+
+.blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqh;
+  text-align: center;
+}
+
+.enjoy {
+  font-size: 7cqw;
+  font-style: italic;
+  color: var(--book-accent);
+}
+
+/* Back cover */
+
+.back {
+  background: var(--book-cover);
+  color: color-mix(in srgb, var(--book-paper) 90%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.4cqh;
+  padding: 11cqw 9cqw 8cqh;
+  text-align: center;
+  font-size: 3.4cqw;
+}
+
+.backTitle {
+  font-size: 7.4cqw;
+  line-height: 1.1;
+  color: var(--book-gold-light);
+  font-weight: 600;
+}
+
+.backSection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8cqh;
+  width: 100%;
+}
+
+.backLabel {
+  font-size: 2.6cqw;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--book-gold);
+}
+
+.book[data-script="arabic"] .backLabel {
+  letter-spacing: 0;
+  font-size: 3.2cqw;
+}
+
+.hours {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 4cqw;
+  row-gap: 0.3cqh;
+  font-size: 3cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.hours [data-today="true"] {
+  color: var(--book-gold-light);
+  font-weight: 600;
+}
+
+.backButtons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2cqw;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.6cqw;
+  min-height: 9.6cqw;
+  padding: 0 4cqw;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--book-gold) 70%, transparent);
+  color: var(--book-gold-light);
+  font-size: 3.2cqw;
+  text-decoration: none;
+}
+
+.backButton svg {
+  width: 3.8cqw;
+  height: 3.8cqw;
+}
+
+.powered {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2cqh;
+  font-size: 2.8cqw;
+  color: color-mix(in srgb, var(--book-paper) 60%, transparent);
+}
+
+.powered a {
+  color: var(--book-gold-light);
+  text-decoration: underline;
+  text-underline-offset: 0.6cqw;
+}
+
+/* ----------------------------------------------------------- bottom bar */
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
+  color: var(--book-gold-light);
+}
+
+.barGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.barButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--book-gold) 55%, transparent);
+  background: color-mix(in srgb, var(--book-cover-deep) 60%, transparent);
+  color: var(--book-gold-light);
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+.barButton:disabled {
+  opacity: 0.35;
+}
+
+.barButton:focus-visible,
+.lang:focus-visible,
+.tocRow:focus-visible,
+.backButton:focus-visible {
+  outline: 2px solid var(--book-gold-light);
+  outline-offset: 2px;
+}
+
+.pageCount {
+  min-width: 72px;
+  text-align: center;
+  font-size: 15px;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.04em;
+}

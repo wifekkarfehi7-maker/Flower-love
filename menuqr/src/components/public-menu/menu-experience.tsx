@@ -8,12 +8,13 @@ import * as React from "react";
 import { LogoMark } from "@/components/brand/logo";
 import { SITE_NAME } from "@/lib/config";
 import { useMenuTracking } from "@/lib/analytics/use-menu-tracking";
-import { isLocale, localeLabel, locales, STORAGE_KEY, type Locale } from "@/lib/i18n/config";
+import { localeLabel } from "@/lib/i18n/config";
 import { formatPrice, localized } from "@/lib/i18n/format";
 import { useTranslation } from "@/lib/i18n/provider";
 import type { PublicMenu } from "@/lib/menu/get-public-menu";
 import { isOpenNow, parseOpeningHours, parseSocialLinks } from "@/lib/menu/opening-hours";
 import { menuDisplayClass, menuThemeStyle } from "@/lib/menu/theme";
+import { useVenueLocale } from "@/lib/menu/use-venue-locale";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types/database";
 import { MenuCart, type CartItem } from "./menu-cart";
@@ -26,27 +27,7 @@ const UNCATEGORIZED = "__uncategorized__";
 export function MenuExperience({ menu }: { menu: PublicMenu }) {
   const { restaurant, settings, categories, products, optionGroupsByProduct } = menu;
   const { t, locale, setLocale } = useTranslation();
-
-  const fallbackLocale = restaurant.default_language;
-  const availableLocales = React.useMemo(() => {
-    const list = (restaurant.available_languages ?? []).filter((value): value is Locale => isLocale(value));
-    return list.length > 0 ? list : [...locales];
-  }, [restaurant.available_languages]);
-
-  // First-time visitors get the venue's own language; a guest who has already
-  // chosen one keeps it.
-  React.useEffect(() => {
-    let stored: string | null = null;
-    try {
-      stored = window.localStorage.getItem(STORAGE_KEY);
-    } catch {
-      stored = null;
-    }
-    if (!isLocale(stored) && availableLocales.includes(fallbackLocale)) {
-      setLocale(fallbackLocale);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { fallbackLocale, availableLocales } = useVenueLocale(restaurant);
 
   const { tableName, tableId, trackInteraction } = useMenuTracking(restaurant.id, locale);
 
