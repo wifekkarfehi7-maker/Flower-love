@@ -126,6 +126,22 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
     });
   }, [current, spread, total]);
 
+  // Pages that have been on screen for a moment are "seen": their entrance
+  // animation has played and does not replay on the way back.
+  const [seen, setSeen] = React.useState<Set<number>>(() => new Set());
+  React.useEffect(() => {
+    const visible = visibleReaderPages(current, total, spread);
+    const timer = window.setTimeout(() => {
+      setSeen((previous) => {
+        if (visible.every((index) => previous.has(index))) return previous;
+        const next = new Set(previous);
+        for (const index of visible) next.add(index);
+        return next;
+      });
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [current, spread, total]);
+
   // A dish counts as viewed once its page is on screen, as opening it in the
   // classic menu does — and once per visit, however often the guest flips by.
   const tracked = React.useRef(new Set<string>());
@@ -187,7 +203,17 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
           />
         );
       case "toc":
-        return <TocPage key={page.key} entries={page.entries} continued={page.continued} number={index} onGo={goTo} t={t} />;
+        return (
+          <TocPage
+            key={page.key}
+            entries={page.entries}
+            continued={page.continued}
+            number={index}
+            seen={seen.has(index)}
+            onGo={goTo}
+            t={t}
+          />
+        );
       case "divider":
         return (
           <DividerPage
@@ -196,6 +222,7 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
             description={page.description}
             count={page.count}
             chapter={page.chapter}
+            seen={seen.has(index)}
             t={t}
           />
         );
@@ -211,6 +238,7 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
             currency={restaurant.currency}
             showPrice={showPrice}
             loadImage={loaded.has(index)}
+            seen={seen.has(index)}
             t={t}
           />
         );

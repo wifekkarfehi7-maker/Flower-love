@@ -81,6 +81,7 @@ export const FadeEngine = React.forwardRef<BookEngineHandle, BookEngineProps>(fu
         <div
           key={index}
           className={styles.fadePage}
+          data-side={visible.length === 2 ? (index === ordered[0] ? "left" : "right") : rtl ? "left" : "right"}
           data-single={visible.length === 1 && spread ? (index === 0 ? (rtl ? "left" : "right") : rtl ? "right" : "left") : undefined}
         >
           {pages[index]}

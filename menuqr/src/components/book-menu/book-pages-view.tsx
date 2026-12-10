@@ -28,6 +28,52 @@ export function Ornament({ className }: { className?: string }) {
   );
 }
 
+function Corner({ corner }: { corner: "tl" | "tr" | "bl" | "br" }) {
+  return (
+    <svg viewBox="0 0 40 40" className={styles.corner} data-corner={corner} aria-hidden fill="none">
+      <path d="M2 22V7a5 5 0 0 1 5-5h15" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M8 28V13a5 5 0 0 1 5-5h15" stroke="currentColor" strokeWidth="0.8" opacity="0.6" />
+      <path d="M22 2c4 0 6.5 2.6 6.5 6.2M2 22c0 4 2.6 6.5 6.2 6.5" stroke="currentColor" strokeWidth="0.8" />
+      <path d="M13 13 9.5 9.5" stroke="currentColor" strokeWidth="1" />
+      <circle cx="8" cy="8" r="1.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Two gold hairlines with a flourish in each corner. */
+export function Frame() {
+  return (
+    <span className={styles.frame} aria-hidden>
+      <Corner corner="tl" />
+      <Corner corner="tr" />
+      <Corner corner="bl" />
+      <Corner corner="br" />
+    </span>
+  );
+}
+
+function Rule() {
+  return (
+    <svg viewBox="0 0 120 10" className={styles.rule} aria-hidden fill="none">
+      <path d="M0 5h50M70 5h50" stroke="currentColor" strokeWidth="1" />
+      <path d="M60 1.5 63.5 5 60 8.5 56.5 5Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A served dish under a cloche, for a dish without its photo yet. */
+function Cloche() {
+  return (
+    <svg viewBox="0 0 120 84" fill="none" aria-hidden>
+      <path d="M8 66h104" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M16 66a44 40 0 0 1 88 0" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M30 54a30 27 0 0 1 20-21" stroke="currentColor" strokeWidth="1.2" opacity="0.55" strokeLinecap="round" />
+      <circle cx="60" cy="21" r="4" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M22 74h76" stroke="currentColor" strokeWidth="1" opacity="0.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function Folio({ number }: { number: number }) {
   return <div className={styles.folio}>{number}</div>;
 }
@@ -64,25 +110,28 @@ export function CoverPage({
   const Arrow = rtl ? ChevronLeft : ChevronRight;
   return (
     <div className={cn(styles.page, styles.cover)} data-page="cover">
+      <Frame />
       <div className={styles.logo}>
-        {restaurant.logo_url ? (
-          <Image
-            src={restaurant.logo_url}
-            alt=""
-            fill
-            sizes="200px"
-            className="object-cover"
-            unoptimized={isSvg(restaurant.logo_url)}
-            priority
-          />
-        ) : (
-          <span className={cn(styles.serif, styles.monogram)} aria-hidden>
-            {name.trim().charAt(0)}
-          </span>
-        )}
+        <div className={styles.logoInner}>
+          {restaurant.logo_url ? (
+            <Image
+              src={restaurant.logo_url}
+              alt=""
+              fill
+              sizes="200px"
+              className="object-cover"
+              unoptimized={isSvg(restaurant.logo_url)}
+              priority
+            />
+          ) : (
+            <span className={cn(styles.serif, styles.monogram, styles.gold)} aria-hidden>
+              {name.trim().charAt(0)}
+            </span>
+          )}
+        </div>
       </div>
 
-      <h1 className={cn(styles.serif, styles.coverTitle)}>{name}</h1>
+      <h1 className={cn(styles.serif, styles.coverTitle, styles.gold)}>{name}</h1>
       <Ornament />
       {tagline ? <p className={styles.tagline}>{tagline}</p> : null}
       {tableLabel ? (
@@ -126,17 +175,20 @@ export function TocPage({
   entries,
   continued,
   number,
+  seen,
   onGo,
   t,
 }: {
   entries: TocEntry[];
   continued: boolean;
   number: number;
+  seen: boolean;
   onGo: (page: number) => void;
   t: Dictionary;
 }) {
   return (
-    <div className={cn(styles.page, styles.toc)} data-page="toc">
+    <div className={cn(styles.page, styles.toc)} data-page="toc" data-seen={seen}>
+      <Frame />
       <h2 className={cn(styles.serif, styles.pageHeading)}>{continued ? t.book.contentsContinued : t.book.contents}</h2>
       <Ornament />
       <ol className={styles.tocList}>
@@ -160,17 +212,20 @@ export function DividerPage({
   description,
   count,
   chapter,
+  seen,
   t,
 }: {
   title: string;
   description: string;
   count: number;
   chapter: number;
+  seen: boolean;
   t: Dictionary;
 }) {
   return (
-    <div className={cn(styles.page, styles.divider)} data-page="divider">
-      <span className={cn(styles.serif, styles.chapter)} aria-hidden>
+    <div className={cn(styles.page, styles.divider)} data-page="divider" data-seen={seen}>
+      <Frame />
+      <span className={cn(styles.serif, styles.chapter, styles.gold)} aria-hidden>
         {toRoman(chapter)}
       </span>
       <Ornament />
@@ -192,6 +247,7 @@ export const ProductPage = React.memo(function ProductPage({
   currency,
   showPrice,
   loadImage,
+  seen,
   t,
 }: {
   product: Product;
@@ -203,6 +259,8 @@ export const ProductPage = React.memo(function ProductPage({
   showPrice: boolean;
   /** Only pages near the reader load their photo; see BookMenu. */
   loadImage: boolean;
+  /** Seen pages skip the entrance animation; see book.module.css. */
+  seen: boolean;
   t: Dictionary;
 }) {
   const name = localized(product, "name", locale, fallbackLocale);
@@ -211,7 +269,8 @@ export const ProductPage = React.memo(function ProductPage({
   const badges = normalizeBadges(product.badges);
 
   return (
-    <article className={styles.page} data-page="product" data-product-id={product.id}>
+    <article className={styles.page} data-page="product" data-product-id={product.id} data-seen={seen}>
+      <Frame />
       <div className={styles.photo}>
         {product.image_url && loadImage ? (
           <Image
@@ -223,7 +282,7 @@ export const ProductPage = React.memo(function ProductPage({
           />
         ) : (
           <span className={styles.photoEmpty} aria-hidden>
-            <ImageIcon className="size-8" />
+            {product.image_url ? <ImageIcon className="size-8 opacity-60" /> : <Cloche />}
           </span>
         )}
       </div>
@@ -231,6 +290,7 @@ export const ProductPage = React.memo(function ProductPage({
       <div className={styles.dish}>
         <p className={styles.kicker}>{categoryTitle}</p>
         <h3 className={cn(styles.serif, styles.dishName)}>{name}</h3>
+        <Rule />
         {showPrice ? <p className={styles.price}>{formatPrice(product.price, currency, locale)}</p> : null}
         {description ? <p className={styles.description}>{description}</p> : null}
         {ingredients ? (
@@ -258,6 +318,7 @@ export const ProductPage = React.memo(function ProductPage({
 export function BlankPage({ name, t }: { name: string; t: Dictionary }) {
   return (
     <div className={cn(styles.page, styles.blank)} data-page="blank">
+      <Frame />
       <Ornament />
       <p className={cn(styles.serif, styles.enjoy)}>{t.book.enjoy}</p>
       <p className="text-sm opacity-70">{name}</p>
@@ -323,7 +384,8 @@ export function BackCoverPage({
 
   return (
     <div className={cn(styles.page, styles.back)} data-page="back">
-      <h2 className={cn(styles.serif, styles.backTitle)}>{name}</h2>
+      <Frame />
+      <h2 className={cn(styles.serif, styles.backTitle, styles.gold)}>{name}</h2>
       <Ornament />
 
       {restaurant.address || mapsHref ? (
