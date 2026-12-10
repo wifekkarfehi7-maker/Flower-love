@@ -24,10 +24,12 @@ import { useToast } from "@/components/ui/toast";
 import { translateDataError } from "@/lib/auth/error-map";
 import { currencySymbol, localized } from "@/lib/i18n/format";
 import { useTranslation } from "@/lib/i18n/provider";
+import { badgeLabel, PRODUCT_BADGES } from "@/lib/menu/badges";
 import { formToProduct, NO_CATEGORY_VALUE, productToForm } from "@/lib/menu/mappers";
 import { menuSchemas, type ProductFormValues } from "@/lib/menu/schemas";
 import { useRestaurant } from "@/lib/restaurants/provider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 import type { Category, Product } from "@/types/database";
 import { LocalizedFields } from "./localized-fields";
 import { ProductOptionsEditor } from "./product-options-editor";
@@ -133,6 +135,7 @@ export function ProductDialog({
                   errors={form.formState.errors}
                   values={values}
                   defaultLocale={restaurant.default_language}
+                  withIngredients
                 />
 
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -193,6 +196,37 @@ export function ProductDialog({
                   kind="product"
                   label={t.products.image}
                 />
+
+                <Field label={t.products.badges} hint={t.products.badgesHelp}>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={t.products.badges}>
+                    {PRODUCT_BADGES.map((badge) => {
+                      const on = values.badges.includes(badge);
+                      return (
+                        <button
+                          key={badge}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() =>
+                            form.setValue(
+                              "badges",
+                              on ? values.badges.filter((item) => item !== badge) : [...values.badges, badge],
+                              { shouldDirty: true }
+                            )
+                          }
+                          className={cn(
+                            "rounded-full border px-3 py-1.5 text-sm transition-colors",
+                            on
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-card text-muted-foreground hover:text-foreground"
+                          )}
+                          data-testid={`badge-${badge}`}
+                        >
+                          {badgeLabel(badge, t)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Field>
 
                 <div className="space-y-2">
                   <label className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">

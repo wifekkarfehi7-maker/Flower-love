@@ -350,7 +350,7 @@ export function OrderAlertsProvider({ children }: { children: React.ReactNode })
     };
   }, [restaurant.id, announce]);
 
-  // "(2) MenuQR" in the tab strip, the way a chat app does it: the one cue
+  // "(2) Skanini" in the tab strip, the way a chat app does it: the one cue
   // that still works when the dashboard is one tab among twenty.
   React.useEffect(() => {
     const badge = /^\(\d+\+?\) /;

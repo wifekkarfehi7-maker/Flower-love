@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import * as React from "react";
 
+import { ColorField, HEX_COLOR as HEX } from "@/components/shared/color-field";
 import { ImageUpload } from "@/components/shared/image-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,43 +19,6 @@ import { cn } from "@/lib/utils";
 import type { MenuTheme } from "@/types/database";
 
 const THEMES: MenuTheme[] = ["classic", "modern", "elegant", "minimal", "dark", "coffee", "restaurant"];
-const HEX = /^#[0-9a-fA-F]{6}$/;
-
-function ColorField({
-  label,
-  value,
-  onChange,
-  disabled,
-  error,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  disabled: boolean;
-  error?: string;
-}) {
-  return (
-    <Field label={label} error={error}>
-      <div className="flex items-center gap-2">
-        <input
-          type="color"
-          value={HEX.test(value) ? value : "#0f766e"}
-          onChange={(event) => onChange(event.target.value)}
-          disabled={disabled}
-          aria-label={label}
-          className="size-10 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1"
-        />
-        <Input
-          value={value}
-          dir="ltr"
-          onChange={(event) => onChange(event.target.value)}
-          disabled={disabled}
-          className="font-mono text-sm uppercase"
-        />
-      </div>
-    </Field>
-  );
-}
 
 export function RestaurantBrandingForm() {
   const { t } = useTranslation();

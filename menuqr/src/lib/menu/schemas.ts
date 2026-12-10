@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import type { Dictionary } from "@/lib/i18n/types";
+import type { ProductBadge } from "@/types/database";
+import { PRODUCT_BADGES } from "./badges";
 
 /**
  * Schemas validate the *form* shape (everything a string, as typed), and the
@@ -17,6 +19,8 @@ const NUMERIC = /^\d{1,6}([.,]\d{1,3})?$/;
 export function menuSchemas(t: Dictionary) {
   const shortText = z.string().trim().max(120, t.validation.maxLength);
   const longText = z.string().trim().max(600, t.validation.maxLength);
+  // The database caps these at 300 (products_ingredients_length_check).
+  const ingredients = z.string().trim().max(300, t.validation.maxLength);
 
   const localized = {
     name_ar: shortText,
@@ -55,6 +59,10 @@ export function menuSchemas(t: Dictionary) {
       image_url: z.string().nullable(),
       is_available: z.boolean(),
       is_featured: z.boolean(),
+      badges: z.array(z.enum(PRODUCT_BADGES as [ProductBadge, ...ProductBadge[]])).max(PRODUCT_BADGES.length),
+      ingredients_ar: ingredients,
+      ingredients_fr: ingredients,
+      ingredients_en: ingredients,
     })
     .refine(hasAnyName, { message: t.validation.atLeastOneName, path: ["name_ar"] });
 

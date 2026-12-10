@@ -1,5 +1,5 @@
 /*
- * MenuQR staff service worker.
+ * Skanini staff service worker.
  *
  * It exists for one reason: Chrome on Android refuses `new Notification()` from
  * a page and only shows a notification through a service worker. So this file

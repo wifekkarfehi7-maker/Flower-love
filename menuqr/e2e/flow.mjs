@@ -166,6 +166,22 @@ try {
   check("the image object exists in the bucket", sql(`select count(*) from storage.objects where bucket_id = 'menu-images'`) !== "0");
   check("the stored image is publicly served", (await page.request.get(imageUrl)).status() === 200);
 
+  // Badges and ingredients, edited from the same dialog.
+  await page.getByRole("button", { name: "Actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.waitForTimeout(1200);
+  await page.getByRole("dialog").getByRole("tab", { name: "Français" }).click();
+  await page.fill("#ingredients_fr", "Tomate, mozzarella, basilic");
+  await page.getByTestId("badge-signature").click();
+  await page.getByTestId("badge-vegetarian").click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.waitForTimeout(2000);
+  check("a dish can carry badges",
+    sql(`select array_to_string(badges, ',') from public.products where restaurant_id = '${restaurantId}'`) === "signature,vegetarian",
+    sql(`select badges from public.products where restaurant_id = '${restaurantId}'`));
+  check("a dish can list its ingredients",
+    sql(`select ingredients_fr from public.products where restaurant_id = '${restaurantId}'`) === "Tomate, mozzarella, basilic");
+
   await page.goto(`${BASE}/dashboard/tables`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "New table" }).first().click();
   await page.fill("#name", "Table 7");
@@ -227,6 +243,22 @@ try {
   // 1b. Ordering: a guest sends one, the venue's screen picks it up live
   // =======================================================================
   await page.goto(`${BASE}/dashboard/settings`, { waitUntil: "networkidle" });
+  // The menu style is stored with its colours; only what differs from the
+  // house palette is kept. Put back to classic straight after: the guest
+  // checks further down are written against the classic menu.
+  await page.getByTestId("menu-style-book").click();
+  await page.getByLabel("Gold").last().fill("#B8902F");
+  await page.getByRole("button", { name: "Save" }).first().click();
+  await page.waitForTimeout(2000);
+  check("a venue can choose the book menu",
+    sql(`select menu_style from public.restaurant_settings where restaurant_id = '${restaurantId}'`) === "book");
+  check("only the colours that differ from the defaults are stored",
+    sql(`select book_theme::text from public.restaurant_settings where restaurant_id = '${restaurantId}'`) === '{"gold": "#B8902F"}',
+    sql(`select book_theme::text from public.restaurant_settings where restaurant_id = '${restaurantId}'`));
+  await page.getByTestId("menu-style-classic").click();
+  await page.getByRole("button", { name: "Save" }).first().click();
+  await page.waitForTimeout(1500);
+
   // Each toggle sits in a label that also carries its help text, so the
   // accessible name is the whole paragraph; match the row by its exact title.
   const settingsToggle = (label) =>

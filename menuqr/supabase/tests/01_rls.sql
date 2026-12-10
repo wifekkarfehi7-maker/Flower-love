@@ -1022,6 +1022,147 @@ reset role;
 select set_config('request.jwt.claim.sub', '', false);
 
 -- ---------------------------------------------------------------------------
+-- Book menu (0013_book_menu)
+--
+-- New columns, so the questions are: do existing rows keep the old behaviour,
+-- does the database refuse values the form would never send, and can a guest
+-- read what the book needs — through the same policies as the rest of the
+-- menu, with nothing new opened.
+-- ---------------------------------------------------------------------------
+
+reset role;
+select set_config('request.jwt.claim.sub', :'ownera_id', false);
+set role authenticated;
+
+do $$
+declare
+  v_rest uuid := current_setting('menuqr.rest_a')::uuid;
+  v_prod uuid := current_setting('menuqr.prod_a')::uuid;
+  v_blocked boolean;
+begin
+  perform public.test_assert(
+    (select menu_style from public.restaurant_settings where restaurant_id = v_rest) = 'classic',
+    'an existing venue keeps the classic menu'
+  );
+  perform public.test_assert(
+    (select badges from public.products where id = v_prod) = '{}'::text[],
+    'an existing dish has no badges'
+  );
+
+  -- What the settings form sends.
+  update public.restaurant_settings
+    set menu_style = 'book', book_theme = '{"gold": "#C9A24B", "paper": "#f4ebdd"}'
+    where restaurant_id = v_rest;
+  perform public.test_assert(
+    (select menu_style from public.restaurant_settings where restaurant_id = v_rest) = 'book',
+    'an owner can switch to the book menu'
+  );
+
+  -- A colour that is really a CSS payload.
+  begin
+    update public.restaurant_settings
+      set book_theme = '{"gold": "red; background: url(https://evil.example/x)"}'
+      where restaurant_id = v_rest;
+    v_blocked := false;
+  exception when check_violation then
+    v_blocked := true;
+  end;
+  perform public.test_assert(v_blocked, 'a book colour must be a #rrggbb value');
+
+  begin
+    update public.restaurant_settings set book_theme = '{"background": "#000000"}' where restaurant_id = v_rest;
+    v_blocked := false;
+  exception when check_violation then
+    v_blocked := true;
+  end;
+  perform public.test_assert(v_blocked, 'only the known book colours are accepted');
+
+  begin
+    update public.restaurant_settings set book_theme = '{"gold": 12}' where restaurant_id = v_rest;
+    v_blocked := false;
+  exception when check_violation then
+    v_blocked := true;
+  end;
+  perform public.test_assert(v_blocked, 'a book colour must be a string');
+
+  begin
+    update public.restaurant_settings set menu_style = 'scroll' where restaurant_id = v_rest;
+    v_blocked := false;
+  exception when check_violation then
+    v_blocked := true;
+  end;
+  perform public.test_assert(v_blocked, 'only known menu styles are accepted');
+
+  update public.products
+    set badges = array['signature', 'spicy'], ingredients_fr = 'Semoule, agneau, légumes'
+    where id = v_prod;
+
+  begin
+    update public.products set badges = array['halal-certified'] where id = v_prod;
+    v_blocked := false;
+  exception when check_violation then
+    v_blocked := true;
+  end;
+  perform public.test_assert(v_blocked, 'only known badges are accepted');
+
+  begin
+    update public.products set ingredients_ar = repeat('x', 301) where id = v_prod;
+    v_blocked := false;
+  exception when check_violation then
+    v_blocked := true;
+  end;
+  perform public.test_assert(v_blocked, 'ingredients are capped');
+end $$;
+
+-- A guest reads it all through the existing public policies.
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+
+do $$
+begin
+  perform public.test_assert(
+    (select menu_style from public.restaurant_settings
+      where restaurant_id = current_setting('menuqr.rest_a')::uuid) = 'book',
+    'a guest can read which menu style the venue uses'
+  );
+  perform public.test_assert(
+    (select book_theme ->> 'gold' from public.restaurant_settings
+      where restaurant_id = current_setting('menuqr.rest_a')::uuid) = '#C9A24B',
+    'a guest can read the book colours'
+  );
+  perform public.test_assert(
+    (select badges from public.products where id = current_setting('menuqr.prod_a')::uuid)
+      = array['signature', 'spicy']::text[]
+    and (select ingredients_fr from public.products where id = current_setting('menuqr.prod_a')::uuid)
+      = 'Semoule, agneau, légumes',
+    'a guest can read a dish''s badges and ingredients'
+  );
+end $$;
+
+-- Another venue still cannot touch this one's settings.
+reset role;
+select set_config('request.jwt.claim.sub', :'ownerb_id', false);
+set role authenticated;
+
+do $$
+begin
+  update public.restaurant_settings set menu_style = 'classic'
+    where restaurant_id = current_setting('menuqr.rest_a')::uuid;
+  perform public.test_assert(
+    (select count(*) from public.restaurant_settings
+      where restaurant_id = current_setting('menuqr.rest_a')::uuid and menu_style = 'classic') = 0,
+    'another venue cannot change this venue''s menu style'
+  );
+end $$;
+
+-- Put the fixtures back the way the rest of the file expects them.
+reset role;
+update public.restaurant_settings set menu_style = 'classic', book_theme = null where restaurant_id = :'resta_id';
+update public.products set badges = '{}', ingredients_fr = null where restaurant_id = :'resta_id';
+select set_config('request.jwt.claim.sub', '', false);
+
+-- ---------------------------------------------------------------------------
 -- Table privileges (0007_grants)
 --
 -- RLS decides which rows a caller reaches; these grants decide which commands

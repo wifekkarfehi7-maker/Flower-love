@@ -6,6 +6,7 @@ import type {
   ProductFormValues,
   TableFormValues,
 } from "./schemas";
+import { normalizeBadges } from "./badges";
 
 export function nullIfEmpty(value: string | null | undefined) {
   const trimmed = value?.trim();
@@ -61,6 +62,10 @@ export function productToForm(product: Product | null): ProductFormValues {
     image_url: product?.image_url ?? null,
     is_available: product?.is_available ?? true,
     is_featured: product?.is_featured ?? false,
+    badges: normalizeBadges(product?.badges),
+    ingredients_ar: product?.ingredients_ar ?? "",
+    ingredients_fr: product?.ingredients_fr ?? "",
+    ingredients_en: product?.ingredients_en ?? "",
   };
 }
 
@@ -78,6 +83,10 @@ export function formToProduct(values: ProductFormValues) {
     image_url: values.image_url,
     is_available: values.is_available,
     is_featured: values.is_featured,
+    badges: normalizeBadges(values.badges),
+    ingredients_ar: nullIfEmpty(values.ingredients_ar),
+    ingredients_fr: nullIfEmpty(values.ingredients_fr),
+    ingredients_en: nullIfEmpty(values.ingredients_en),
   };
 }
 
