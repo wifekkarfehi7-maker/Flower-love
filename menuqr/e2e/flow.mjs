@@ -532,6 +532,116 @@ try {
     await page.getByTestId("reviews-average").innerText());
 
   // =======================================================================
+  // 1d. The book menu: same address, same QR codes, a different reading
+  // =======================================================================
+  // A second dish, so the book has more than one page of food, and a third
+  // that is sold out, which a book must not show.
+  const pizzaCategory = sql(`select category_id from public.products where restaurant_id = '${restaurantId}' and name_en = 'Pizza Margherita'`);
+  sql(`insert into public.products (restaurant_id, category_id, name_en, name_ar, price, sort_order, badges, description_en)
+       values ('${restaurantId}', '${pizzaCategory}', 'Pizza Merguez', 'بيتزا مرقاز', 16.5, 2, '{spicy}', 'Spicy lamb sausage, peppers, mozzarella.'),
+              ('${restaurantId}', '${pizzaCategory}', 'Sold-out Calzone', null, 14, 3, '{}', null)`);
+  sql(`update public.products set is_available = false where restaurant_id = '${restaurantId}' and name_en = 'Sold-out Calzone'`);
+
+  await page.goto(`${BASE}/dashboard/settings`, { waitUntil: "networkidle" });
+  await page.getByTestId("menu-style-book").click();
+  await page.getByRole("button", { name: "Save" }).first().click();
+  await page.waitForTimeout(2000);
+
+  const reader = await freshContext(guestContextOptions());
+  const readerPage = await reader.newPage();
+  const readerErrors = [];
+  readerPage.on("pageerror", (error) => readerErrors.push(error.message));
+  await readerPage.goto(`${BASE}/menu/${slug}?t=${encodeURIComponent(token)}`, { waitUntil: "networkidle" });
+  await readerPage.waitForTimeout(2500);
+  check("a venue on the book style opens as a book, at the same address",
+    (await readerPage.getByTestId("book-menu").count()) === 1);
+  check("a QR code printed before the switch still names its table", /Table 7/.test(await readerPage.getByTestId("book-table").innerText().catch(() => "")));
+  const pageCount = async () => (await readerPage.getByTestId("book-page").innerText()).replace(/\s+/g, " ").trim();
+  const bookText = async () => readerPage.locator('[data-testid="book-menu"] [data-page]:visible').allInnerTexts().then((texts) => texts.join(" | "));
+
+  await readerPage.getByTestId("book-next").click();
+  await readerPage.waitForTimeout(1300);
+  check("the first page after the cover is the contents", /Contents/.test(await bookText()) && /1 \/ \d+/.test(await pageCount()), await bookText());
+  await readerPage.getByTestId("book-toc-entry").first().click();
+  await readerPage.waitForTimeout(1500);
+  check("a contents entry turns to its chapter", /Pizza/.test(await bookText()) && /2 dishes/i.test(await bookText()), await bookText());
+  await readerPage.getByTestId("book-next").click();
+  await readerPage.waitForTimeout(1300);
+  const dishPage = await bookText();
+  check("a dish has its own page, with its price", /Pizza Margherita/.test(dishPage) && /12\.500 DT/.test(dishPage), dishPage.slice(0, 200));
+  check("the dish page shows its badges and ingredients",
+    /Signature/i.test(dishPage) && /Vegetarian/i.test(dishPage) && /Tomate, mozzarella, basilic/.test(dishPage), dishPage.slice(0, 300));
+  await readerPage.screenshot({ path: `${SHOTS}/book-dish.png` });
+
+  const bookPages = await readerPage.locator('[data-testid="book-menu"] [data-page]').evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""));
+  check("a sold-out dish is left out of the book", !bookPages.some((text) => text.includes("Sold-out Calzone")));
+
+  // A swipe turns the page, as a finger would: leftwards in English.
+  const cdp = await reader.newCDPSession(readerPage);
+  const swipe = async (fromX, toX, y = 480) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fromX, y }] });
+    for (let i = 1; i <= 5; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: fromX + ((toX - fromX) * i) / 5, y }] });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await readerPage.waitForTimeout(1400);
+  };
+  const beforeSwipe = await pageCount();
+  await swipe(320, 70);
+  check("a swipe turns the page", (await pageCount()) !== beforeSwipe && /Pizza Merguez/.test(await bookText()), `${beforeSwipe} → ${await pageCount()}`);
+  await readerPage.touchscreen.tap(195, 560);
+  await readerPage.waitForTimeout(1300);
+  check("a tap in the middle of a page does not turn it", /Pizza Merguez/.test(await bookText()));
+
+  check("a scan of the book is recorded against its table",
+    sql(`select count(*) from public.menu_views where restaurant_id = '${restaurantId}' and table_id = '${tableId}'`) !== "0");
+
+  // Arabic: the book turns the other way.
+  await readerPage.goto(`${BASE}/menu/${slug}?t=${encodeURIComponent(token)}`, { waitUntil: "networkidle" });
+  await readerPage.waitForTimeout(2000);
+  await readerPage.getByTestId("book-lang-ar").click();
+  await readerPage.waitForTimeout(1500);
+  check("in Arabic the book reads right to left", (await readerPage.getByTestId("book-menu").getAttribute("dir")) === "rtl");
+  await swipe(70, 320);
+  check("in Arabic a rightward swipe is the one that goes forward", /1 \/ \d+/.test(await pageCount()), await pageCount());
+  await readerPage.screenshot({ path: `${SHOTS}/book-arabic-contents.png` });
+  check("the book runs without page errors", readerErrors.length === 0, readerErrors.join(" | "));
+  await reader.close();
+
+  // The list is one link away, for searching and for screen readers.
+  const lister = await freshContext(guestContextOptions());
+  const listerPage = await lister.newPage();
+  await listerPage.goto(`${BASE}/menu/${slug}?t=${encodeURIComponent(token)}&view=list`, { waitUntil: "networkidle" });
+  await listerPage.waitForTimeout(1500);
+  check("?view=list shows the classic menu of a book venue",
+    (await listerPage.getByTestId("book-menu").count()) === 0 && /Pizza Merguez/.test(await listerPage.locator("main").innerText()));
+  await lister.close();
+
+  // Phones set to reduce motion get a fade, with the same controls.
+  const still = await freshContext({ ...guestContextOptions(), reducedMotion: "reduce" });
+  const stillPage = await still.newPage();
+  await stillPage.goto(`${BASE}/menu/${slug}`, { waitUntil: "networkidle" });
+  await stillPage.waitForTimeout(2000);
+  check("reduced motion swaps the page turn for a fade", (await stillPage.getByTestId("book-menu").getAttribute("data-engine")) === "fade");
+  await stillPage.getByTestId("book-next").click();
+  await stillPage.waitForTimeout(500);
+  check("the fade book still turns its pages", /1 \/ \d+/.test((await stillPage.getByTestId("book-page").innerText()).replace(/\s+/g, " ")));
+  await still.close();
+
+  // Back to classic: what every guest check below and above was written for.
+  await page.goto(`${BASE}/dashboard/settings`, { waitUntil: "networkidle" });
+  await page.getByTestId("menu-style-classic").click();
+  await page.getByRole("button", { name: "Save" }).first().click();
+  await page.waitForTimeout(2000);
+  const classic = await freshContext(guestContextOptions());
+  const classicPage = await classic.newPage();
+  await classicPage.goto(`${BASE}/menu/${slug}?t=${encodeURIComponent(token)}`, { waitUntil: "networkidle" });
+  await classicPage.waitForTimeout(1500);
+  check("switching back restores the classic menu at the same address",
+    (await classicPage.getByTestId("book-menu").count()) === 0 && /Pizza Margherita/.test(await classicPage.locator("main").innerText()));
+  await classic.close();
+
+  // =======================================================================
   // 2. Password reset, through the actual email
   // =======================================================================
   const resetEmail = `reset-${uniq()}@menuqr.test`;
