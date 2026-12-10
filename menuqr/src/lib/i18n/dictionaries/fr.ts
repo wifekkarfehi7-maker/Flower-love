@@ -513,7 +513,7 @@ export const fr: Dictionary = {
     renewsOn: "Renouvellement le",
     perMonth: "/ mois",
     perYear: "/ an",
-    whatsappIntro: "Bonjour, je souhaite un abonnement MenuQR pour :",
+    whatsappIntro: "Bonjour, je souhaite un abonnement Skanini pour :",
     contactWhatsapp: "Contactez-nous sur WhatsApp",
   },
   plans: {

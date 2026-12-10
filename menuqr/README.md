@@ -1,4 +1,4 @@
-# MenuQR 🍽️
+# Skanini 🍽️
 
 Digital QR menus for restaurants and cafés — built Tunisia-first (TND, Arabic
 default, Tunisian menu vocabulary) on an architecture that extends to other

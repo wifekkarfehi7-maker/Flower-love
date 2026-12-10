@@ -1,4 +1,4 @@
-export const SITE_NAME = "MenuQR";
+export const SITE_NAME = "Skanini";
 
 /**
  * Public origin, no trailing slash. QR codes, canonical URLs and OG tags use it.
@@ -32,7 +32,7 @@ export const SITE_URL = resolveSiteUrl();
 
 export const DEFAULT_CURRENCY = "TND";
 
-export const SUPPORT_EMAIL = "contact@menuqr.tn";
+export const SUPPORT_EMAIL = "contact@skanini.tn";
 
 /**
  * Where an upgrade is actually arranged. There is no payment gateway, and

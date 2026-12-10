@@ -515,7 +515,7 @@ export const ar = {
     renewsOn: "يتجدّد في",
     perMonth: "/ شهر",
     perYear: "/ سنة",
-    whatsappIntro: "أهلاً، نحب نشترك في MenuQR للمطعم:",
+    whatsappIntro: "أهلاً، نحب نشترك في Skanini للمطعم:",
     contactWhatsapp: "تواصل معانا على واتساب",
   },
   plans: {
