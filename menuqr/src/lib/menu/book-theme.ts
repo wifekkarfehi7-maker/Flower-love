@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
 import type { JsonValue } from "@/types/database";
+import { readableOn } from "./theme";
 
 export const BOOK_THEME_KEYS = ["cover", "gold", "accent", "paper", "ink"] as const;
 export type BookThemeKey = (typeof BOOK_THEME_KEYS)[number];
@@ -75,5 +76,29 @@ export function bookThemeStyle(theme: BookTheme): CSSProperties {
     "--book-cover-deep": mix(theme.cover, "#000000", 0.35),
     "--book-paper-shade": mix(theme.paper, theme.ink, 0.08),
     "--book-ink-soft": mix(theme.ink, theme.paper, 0.32),
+  } as CSSProperties;
+}
+
+/**
+ * The book's palette in the classic menu's variables. The basket, the dish
+ * options sheet and the rating sheet are the classic menu's own components —
+ * reused, not copied — and they read --menu-*; this dresses them in the book's
+ * paper, ink and burgundy so they feel part of it.
+ */
+export function bookDialogStyle(theme: BookTheme): CSSProperties {
+  return {
+    ...bookThemeStyle(theme),
+    "--menu-bg": theme.paper,
+    "--menu-surface": theme.paper,
+    "--menu-surface-alt": mix(theme.paper, theme.ink, 0.07),
+    "--menu-text": theme.ink,
+    "--menu-muted": mix(theme.ink, theme.paper, 0.38),
+    "--menu-border": mix(theme.paper, theme.ink, 0.16),
+    "--menu-header-bg": theme.paper,
+    "--menu-radius": "0.5rem",
+    "--menu-accent": theme.accent,
+    "--menu-accent-text": readableOn(theme.accent),
+    "--menu-accent-alt": theme.gold,
+    "--menu-accent-alt-text": readableOn(theme.gold),
   } as CSSProperties;
 }

@@ -1037,3 +1037,104 @@
     transform: translateY(0);
   }
 }
+
+/* =====================================================================
+ * Step 4 — ordering, rating, sound.
+ * ===================================================================== */
+
+/* "Add", pinned to the photo's lower corner so it never competes with the
+   words for room, and in reach of a thumb. */
+.addButton {
+  position: absolute;
+  z-index: 2;
+  top: calc(6.6cqw + 50cqh - 6.2cqw);
+  inset-inline-end: 9cqw;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4cqw;
+  min-height: 11cqw;
+  padding: 0 4.4cqw 0 3.4cqw;
+  border-radius: 9999px;
+  border: 1px solid var(--book-gold);
+  background: var(--book-accent);
+  color: var(--book-paper);
+  font-size: 3.4cqw;
+  font-weight: 600;
+  box-shadow: 0 1cqw 3cqw color-mix(in srgb, black 28%, transparent);
+  transition: background-color 200ms ease, transform 150ms ease;
+}
+
+.addButton:active {
+  transform: scale(0.96);
+}
+
+.addButton svg {
+  width: 4.4cqw;
+  height: 4.4cqw;
+}
+
+.addButton[data-added="true"] {
+  background: var(--book-gold);
+  color: var(--book-cover);
+}
+
+.dish {
+  overflow: hidden;
+}
+
+.rateButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.6cqw;
+  min-height: 10cqw;
+  padding: 0 5cqw;
+  border-radius: 9999px;
+  background: var(--book-gold);
+  color: var(--book-cover);
+  font-size: 3.4cqw;
+  font-weight: 600;
+}
+
+.rateButton svg {
+  width: 4cqw;
+  height: 4cqw;
+  fill: currentColor;
+}
+
+.barButton[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--book-gold) 22%, transparent);
+}
+
+.cartButton {
+  position: relative;
+  border-color: var(--book-gold);
+  background: var(--book-gold);
+  color: var(--book-cover);
+}
+
+.cartCount {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: var(--book-accent);
+  color: var(--book-paper);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 380px) {
+  .barButton {
+    width: 40px;
+    height: 40px;
+  }
+  .pageCount {
+    min-width: 56px;
+  }
+}

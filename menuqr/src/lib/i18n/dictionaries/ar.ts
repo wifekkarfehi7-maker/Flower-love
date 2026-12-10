@@ -745,6 +745,9 @@ export const ar = {
     closedToday: "مسكّر",
     enjoy: "بالصحة والراحة",
     region: "المنيو في شكل كتاب",
+    pageSound: "صوت الصفحات",
+    added: "تزاد للطلبية",
+    addDish: "زيد للطلبية",
   },
   errors: {
     notFoundTitle: "الصفحة ما ثمّاش",

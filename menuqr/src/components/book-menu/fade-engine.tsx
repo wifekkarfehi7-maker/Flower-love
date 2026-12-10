@@ -11,7 +11,7 @@ import styles from "./book.module.css";
  * pages on screen are mounted, so it is also the lightest way to read it.
  */
 export const FadeEngine = React.forwardRef<BookEngineHandle, BookEngineProps>(function FadeEngine(
-  { pages, rtl, spread, startIndex, onPageChange },
+  { pages, rtl, spread, startIndex, onPageChange, onTurn },
   ref
 ) {
   const total = pages.length;
@@ -24,8 +24,9 @@ export const FadeEngine = React.forwardRef<BookEngineHandle, BookEngineProps>(fu
       const first = Math.min(...visibleReaderPages(clamped, total, spread));
       setCurrent(first);
       onPageChange(first);
+      onTurn?.();
     },
-    [onPageChange, spread, total]
+    [onPageChange, onTurn, spread, total]
   );
 
   const step = React.useCallback(

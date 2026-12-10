@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Facebook, Globe, ImageIcon, Instagram, List, MapPin, Phone } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Facebook, Globe, ImageIcon, Instagram, List, MapPin, Phone, Plus, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import * as React from "react";
@@ -248,6 +248,7 @@ export const ProductPage = React.memo(function ProductPage({
   showPrice,
   loadImage,
   seen,
+  onAdd,
   t,
 }: {
   product: Product;
@@ -261,8 +262,16 @@ export const ProductPage = React.memo(function ProductPage({
   loadImage: boolean;
   /** Seen pages skip the entrance animation; see book.module.css. */
   seen: boolean;
+  /** Present when the venue has the basket on. */
+  onAdd?: (product: Product) => "added" | "options";
   t: Dictionary;
 }) {
+  const [justAdded, setJustAdded] = React.useState(false);
+  React.useEffect(() => {
+    if (!justAdded) return;
+    const timer = window.setTimeout(() => setJustAdded(false), 1400);
+    return () => window.clearTimeout(timer);
+  }, [justAdded]);
   const name = localized(product, "name", locale, fallbackLocale);
   const description = localized(product, "description", locale, fallbackLocale);
   const ingredients = localized(product, "ingredients", locale, fallbackLocale);
@@ -286,6 +295,22 @@ export const ProductPage = React.memo(function ProductPage({
           </span>
         )}
       </div>
+
+      {onAdd ? (
+        <button
+          type="button"
+          className={styles.addButton}
+          data-added={justAdded}
+          onClick={() => {
+            if (onAdd(product) === "added") setJustAdded(true);
+          }}
+          aria-label={`${t.book.addDish} — ${name}`}
+          data-testid="book-add"
+        >
+          {justAdded ? <Check aria-hidden /> : <Plus aria-hidden />}
+          <span>{justAdded ? t.book.added : t.book.addDish}</span>
+        </button>
+      ) : null}
 
       <div className={styles.dish}>
         <p className={styles.kicker}>{categoryTitle}</p>
@@ -364,6 +389,7 @@ export function BackCoverPage({
   social,
   locale,
   listHref,
+  onRate,
   t,
 }: {
   restaurant: Restaurant;
@@ -372,6 +398,7 @@ export function BackCoverPage({
   social: SocialLinks;
   locale: Locale;
   listHref: string;
+  onRate?: () => void;
   t: Dictionary;
 }) {
   const groups = groupHours(hours);
@@ -447,6 +474,13 @@ export function BackCoverPage({
           </a>
         ) : null}
       </div>
+
+      {onRate ? (
+        <button type="button" className={styles.rateButton} onClick={onRate} data-testid="book-rate">
+          <Star aria-hidden />
+          {t.reviews.rateCta}
+        </button>
+      ) : null}
 
       <div className={styles.powered}>
         <a href={listHref} data-testid="book-list-view">

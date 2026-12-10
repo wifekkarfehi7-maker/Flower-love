@@ -576,6 +576,56 @@ try {
   const bookPages = await readerPage.locator('[data-testid="book-menu"] [data-page]').evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""));
   check("a sold-out dish is left out of the book", !bookPages.some((text) => text.includes("Sold-out Calzone")));
 
+  // Ordering from the book: the same basket, receipt and kitchen as the list.
+  await readerPage.locator('[data-testid="book-add"]:visible').first().click();
+  await readerPage.waitForTimeout(500);
+  check("a dish can be added from its page", /Added/.test(await readerPage.locator('[data-testid="book-add"]:visible').first().innerText()));
+  check("the bar shows the basket and its count", (await readerPage.getByTestId("book-cart").innerText()).includes("1"));
+  const ordersBefore = Number(sql(`select count(*) from public.orders where restaurant_id = '${restaurantId}'`));
+  await readerPage.getByTestId("book-cart").click();
+  await readerPage.waitForTimeout(1000);
+  await readerPage.getByRole("button", { name: "Send order" }).click();
+  await readerPage.waitForTimeout(3000);
+  const bookOrder = sql(`select o.id from public.orders o where o.restaurant_id = '${restaurantId}' order by o.created_at desc limit 1`);
+  check("an order sent from the book reaches the kitchen",
+    Number(sql(`select count(*) from public.orders where restaurant_id = '${restaurantId}'`)) === ordersBefore + 1);
+  check("the book's order carries the scanned table and the dish",
+    sql(`select count(*) from public.orders where id = '${bookOrder}' and table_id = '${tableId}'`) === "1"
+      && sql(`select count(*) from public.order_items where order_id = '${bookOrder}'`) === "1");
+  check("the receipt appears over the book", /Table 7/.test(await readerPage.locator('[role="dialog"]').innerText()));
+  await readerPage.screenshot({ path: `${SHOTS}/book-receipt.png` });
+  await readerPage.keyboard.press("Escape");
+  await readerPage.waitForTimeout(800);
+
+  // The page sound is off until asked for, and remembered once it is.
+  check("the page sound starts off", (await readerPage.getByTestId("book-sound").getAttribute("aria-pressed")) === "false");
+  await readerPage.getByTestId("book-sound").click();
+  check("the page sound can be switched on and is remembered",
+    (await readerPage.getByTestId("book-sound").getAttribute("aria-pressed")) === "true"
+      && (await readerPage.evaluate(() => window.localStorage.getItem("menuqr-book-sound"))) === "on");
+  await readerPage.getByTestId("book-sound").click();
+
+  // Rating from the back cover.
+  await readerPage.keyboard.press("End");
+  await readerPage.waitForTimeout(1500);
+  await readerPage.getByTestId("book-rate").click();
+  await readerPage.waitForTimeout(1000);
+  await readerPage.getByTestId("review-star-4").click();
+  await readerPage.getByTestId("review-submit").click();
+  await readerPage.waitForTimeout(2000);
+  check("a guest can rate the venue from the back cover",
+    sql(`select count(*) from public.reviews where restaurant_id = '${restaurantId}' and rating = 4`) !== "0");
+  await readerPage.keyboard.press("Escape");
+  await readerPage.waitForTimeout(600);
+  await readerPage.keyboard.press("Home");
+  await readerPage.waitForTimeout(1500);
+  await readerPage.getByTestId("book-next").click();
+  await readerPage.waitForTimeout(1300);
+  await readerPage.getByTestId("book-toc-entry").first().click();
+  await readerPage.waitForTimeout(1500);
+  await readerPage.getByTestId("book-next").click();
+  await readerPage.waitForTimeout(1300);
+
   // A swipe turns the page, as a finger would: leftwards in English.
   const cdp = await reader.newCDPSession(readerPage);
   const swipe = async (fromX, toX, y = 480) => {

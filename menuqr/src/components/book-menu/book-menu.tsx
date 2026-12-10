@@ -1,23 +1,29 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ListOrdered } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListOrdered, ShoppingBag, Volume2, VolumeX } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as React from "react";
 
+import { MenuCart } from "@/components/public-menu/menu-cart";
+import { ProductSheet } from "@/components/public-menu/product-sheet";
+import { ReviewSheet } from "@/components/public-menu/review-sheet";
+import { useCart } from "@/components/public-menu/use-cart";
 import { useMenuTracking } from "@/lib/analytics/use-menu-tracking";
 import { localized, tableDisplayName } from "@/lib/i18n/format";
 import { useTranslation } from "@/lib/i18n/provider";
 import { buildBookPages } from "@/lib/menu/book-pages";
-import { bookThemeStyle, resolveBookTheme } from "@/lib/menu/book-theme";
+import { bookDialogStyle, bookThemeStyle, resolveBookTheme } from "@/lib/menu/book-theme";
 import type { PublicMenu } from "@/lib/menu/get-public-menu";
 import { parseOpeningHours, parseSocialLinks } from "@/lib/menu/opening-hours";
 import { useVenueLocale } from "@/lib/menu/use-venue-locale";
 import { cn } from "@/lib/utils";
+import type { Product } from "@/types/database";
 import { bookArabic, bookDisplay } from "./book-fonts";
 import { BackCoverPage, BlankPage, CoverPage, DividerPage, ProductPage, TocPage } from "./book-pages-view";
 import { visibleReaderPages, type BookEngineHandle } from "./engine";
 import { FadeEngine } from "./fade-engine";
 import { FlipEngine } from "./flip-engine";
+import { useFlipSound } from "./use-flip-sound";
 import styles from "./book.module.css";
 
 /** Two pages side by side from this width; matches the flip engine's own rule. */
@@ -44,7 +50,7 @@ function usePrefersReducedMotion() {
  * orders go through the same hooks as the list does.
  */
 export function BookMenu({ menu }: { menu: PublicMenu }) {
-  const { restaurant, settings, categories, products } = menu;
+  const { restaurant, settings, categories, products, optionGroupsByProduct } = menu;
   const { t, locale, setLocale, dir } = useTranslation();
   const { fallbackLocale, availableLocales } = useVenueLocale(restaurant);
   const rtl = dir === "rtl";
@@ -52,7 +58,7 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
   const theme = React.useMemo(() => resolveBookTheme(settings?.book_theme), [settings?.book_theme]);
   const themeStyle = React.useMemo(() => bookThemeStyle(theme), [theme]);
   const reduced = usePrefersReducedMotion();
-  const { tableName, trackInteraction } = useMenuTracking(restaurant.id, locale);
+  const { tableName, tableId, trackInteraction } = useMenuTracking(restaurant.id, locale);
   const tableLabel = tableName ? tableDisplayName(tableName, t.menu.tableLabel) : null;
 
   // The stage is measured before the engine mounts: it decides one page or
@@ -87,6 +93,32 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
   const hours = React.useMemo(() => parseOpeningHours(settings?.opening_hours), [settings?.opening_hours]);
   const social = React.useMemo(() => parseSocialLinks(settings?.social_links), [settings?.social_links]);
   const showPrice = settings?.show_prices ?? true;
+  const cartEnabled = settings?.enable_cart ?? false;
+  // Ordering rides on the basket, exactly as in the classic menu.
+  const orderingEnabled = cartEnabled && (settings?.enable_ordering ?? false);
+
+  // The basket, the options sheet, the receipt and the rating sheet are the
+  // classic menu's own components, dressed in the book's palette.
+  const cart = useCart(optionGroupsByProduct, locale, fallbackLocale);
+  const dialogStyle = React.useMemo(() => bookDialogStyle(theme), [theme]);
+  const [sheetProduct, setSheetProduct] = React.useState<Product | null>(null);
+  const [cartOpen, setCartOpen] = React.useState(false);
+  const [reviewOpen, setReviewOpen] = React.useState(false);
+  const sound = useFlipSound();
+
+  const addToCart = cart.add;
+  const onAdd = React.useCallback(
+    (product: Product): "added" | "options" => {
+      // A dish with choices to make opens the same sheet the list uses.
+      if ((optionGroupsByProduct[product.id] ?? []).length > 0) {
+        setSheetProduct(product);
+        return "options";
+      }
+      addToCart({ product, quantity: 1, optionIds: [], unitPrice: Number(product.price) });
+      return "added";
+    },
+    [addToCart, optionGroupsByProduct]
+  );
 
   const { pages: bookPages } = React.useMemo(
     () =>
@@ -166,12 +198,13 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
       if (event.key === "ArrowRight") (rtl ? prev : next)();
       else if (event.key === "ArrowLeft") (rtl ? next : prev)();
       else if (event.key === "Home") goTo(0);
+      else if (event.key === "End") goTo(total - 1);
       else return;
       event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo, next, prev, rtl]);
+  }, [goTo, next, prev, rtl, total]);
 
   // "List view" keeps the scanned table: the same query string, plus view=list.
   const searchParams = useSearchParams();
@@ -239,6 +272,7 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
             showPrice={showPrice}
             loadImage={loaded.has(index)}
             seen={seen.has(index)}
+            onAdd={cartEnabled ? onAdd : undefined}
             t={t}
           />
         );
@@ -254,6 +288,7 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
             social={social}
             locale={locale}
             listHref={listHref}
+            onRate={() => setReviewOpen(true)}
             t={t}
           />
         );
@@ -275,6 +310,7 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
     spread,
     startIndex: Math.min(current, total - 1),
     onPageChange: setCurrent,
+    onTurn: sound.play,
   };
 
   return (
@@ -361,6 +397,28 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
           <button
             type="button"
             className={styles.barButton}
+            onClick={() => sound.setOn(!sound.on)}
+            aria-pressed={sound.on}
+            aria-label={t.book.pageSound}
+            data-testid="book-sound"
+          >
+            {sound.on ? <Volume2 className="size-5" aria-hidden /> : <VolumeX className="size-5" aria-hidden />}
+          </button>
+          {cartEnabled && cart.count > 0 ? (
+            <button
+              type="button"
+              className={cn(styles.barButton, styles.cartButton)}
+              onClick={() => setCartOpen(true)}
+              aria-label={`${t.menu.cart} (${cart.count})`}
+              data-testid="book-cart"
+            >
+              <ShoppingBag className="size-5" aria-hidden />
+              <span className={styles.cartCount}>{cart.count}</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={styles.barButton}
             onClick={next}
             disabled={atEnd}
             aria-label={t.book.nextPage}
@@ -370,6 +428,54 @@ export function BookMenu({ menu }: { menu: PublicMenu }) {
           </button>
         </div>
       </nav>
+
+      <ProductSheet
+        themeStyle={dialogStyle}
+        product={sheetProduct}
+        optionGroups={sheetProduct ? (optionGroupsByProduct[sheetProduct.id] ?? []) : []}
+        open={Boolean(sheetProduct)}
+        onOpenChange={(open) => !open && setSheetProduct(null)}
+        locale={locale}
+        fallbackLocale={fallbackLocale}
+        currency={restaurant.currency}
+        showPrice={showPrice}
+        showImage={settings?.show_product_images ?? true}
+        cartEnabled={cartEnabled}
+        t={t}
+        onAddToCart={cart.add}
+      />
+
+      {cartEnabled ? (
+        <MenuCart
+          open={cartOpen}
+          onOpenChange={setCartOpen}
+          items={cart.cart}
+          onChangeQuantity={cart.changeQuantity}
+          onRemove={cart.remove}
+          onClear={() => {
+            cart.clear();
+            setCartOpen(false);
+          }}
+          onOrderPlaced={cart.clear}
+          locale={locale}
+          fallbackLocale={fallbackLocale}
+          currency={restaurant.currency}
+          t={t}
+          themeStyle={dialogStyle}
+          orderingEnabled={orderingEnabled}
+          restaurantId={restaurant.id}
+          tableId={tableId}
+        />
+      ) : null}
+
+      <ReviewSheet
+        themeStyle={dialogStyle}
+        open={reviewOpen}
+        onOpenChange={setReviewOpen}
+        restaurantId={restaurant.id}
+        tableId={tableId}
+        t={t}
+      />
     </div>
   );
 }
